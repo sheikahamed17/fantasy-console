@@ -50,6 +50,7 @@ button, input, select, textarea { font-family: var(--f-mono); font-size: 13px; c
   height: 100%;
   display: grid;
   grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr); /* a wide toolbar must not stretch the page */
 }
 /* floating offer bar — overlays content, never disturbs the grid */
 #restore-banner {
@@ -834,6 +835,59 @@ button, input, select, textarea { font-family: var(--f-mono); font-size: 13px; c
 }
 #modal .modal-msg { color: var(--c-text); white-space: pre-wrap; }
 #modal .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---------- phones and touch screens ---------- */
+@media (max-width: 760px) {
+  #topbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  #cart-title { order: 1; flex: 1; width: 0; min-width: 0; }
+  .tb-spacer { flex: 0 0 100%; height: 0; }
+  #btn-mute, #btn-help { order: 2; }
+  #menu-cart .menu-pop { left: auto; right: 0; }
+  #tabs { padding: 4px 8px 0; overflow-x: auto; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1 0 auto; padding-left: 8px; padding-right: 8px; letter-spacing: 0; text-align: center; }
+  #statusbar, #run-state, .run-keys { display: none; }
+  #app { grid-template-rows: auto auto 1fr; }
+  #run-status { gap: 6px; padding: 4px 8px; align-items: center; justify-content: space-between; }
+  #pane-sprites, #pane-music, #pane-docs { flex-direction: column; }
+  #spr-info { flex-wrap: wrap; }
+  #pane-sfx > canvas { align-self: flex-start; flex: none; } /* lanes line up with the pitch grid */
+  #music-left { width: 100%; height: 38%; }
+  #docs-side { width: 100%; max-height: 34%; border-right: none; border-bottom: 1px solid var(--c-border); }
+  #docs-main { min-height: 0; padding: 14px; }
+  .doc-ex { white-space: pre-wrap; }
+  #gallery-head { flex-wrap: wrap; gap: 8px; padding: 10px; }
+  #gallery-grid { justify-content: center; gap: 12px; padding: 12px; }
+  #modal { min-width: 0; width: calc(100vw - 24px); }
+}
+.menu-pop { max-height: calc(100vh - 60px); overflow-y: auto; }
+#touch-pad { -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) {
+  #run-stage { touch-action: manipulation; }
+  .run-keys { display: none; }
+}
+/* upright: the game sits at the top and the thumbs get the space below it */
+@media (pointer: coarse) and (orientation: portrait) {
+  #run-stage { align-items: flex-start; padding-top: 8px; }
+  #audio-hint { padding-bottom: 5px; }
+  #tp-dpad { bottom: 24px; }
+  #tp-o { bottom: 28px; }
+  #tp-x { bottom: 78px; }
+  #tp-pause { top: auto; right: auto; left: calc(50% - 21px); bottom: 24px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 360px) {
+  #tp-dpad { left: 10px; width: 112px; height: 112px; }
+  #tp-o { right: 76px; }
+  #tp-x { right: 10px; }
+  #tp-pause { left: 130px; }
+}
+/* sideways: every row given back goes to the game */
+@media (pointer: coarse) and (max-height: 480px) {
+  #statusbar, #run-status { display: none; }
+  #app { grid-template-rows: auto auto 1fr; }
+  #topbar { padding: 3px 8px; }
+  #tabs { padding-top: 2px; }
+}
 </style>
 </head>
 <body>
@@ -1047,7 +1101,7 @@ button, input, select, textarea { font-family: var(--f-mono); font-size: 13px; c
         <button class="tool-btn" id="btn-gif" title="Save the last 8 seconds of gameplay as an animated GIF">&#9679; GIF</button>
         <button class="tool-btn" id="btn-rec" title="Record a WebM video with sound (click again to stop)">&#9679; REC</button>
         <button class="tool-btn" id="btn-watch" title="Live view of the running cart's globals + frame profiler">WATCH</button>
-        <span>Z/Space=O button &nbsp; X=X button &nbsp; arrows=move &nbsp; Enter=pause &nbsp; Esc=stop</span>
+        <span class="run-keys">Z/Space=O button &nbsp; X=X button &nbsp; arrows=move &nbsp; Enter=pause &nbsp; Esc=stop</span>
       </div>
     </section>
     <section class="pane" id="pane-docs">
@@ -1818,8 +1872,10 @@ class Screen {
     for (let i = 0; i < fb.length; i++) out[i] = PALETTE_U32[fb[i] & 15];
     this.ctx.putImageData(this.imageData, 0, 0);
   }
-  fit(availW, availH) {
-    const s = Math.max(1, Math.floor(Math.min(availW / SCREEN_W, availH / SCREEN_H)));
+  // Whole CSS pixels on large screens. Small ones step in device pixels, which
+  // is just as sharp and stops a 3.6x fit from being rounded down to 3x.
+  fit(availW, availH, step = 1) {
+    const s = Math.max(1, Math.floor(Math.min(availW / SCREEN_W, availH / SCREEN_H) * step) / step);
     this.scale = s;
     this.canvas.style.width = (SCREEN_W * s) + "px";
     this.canvas.style.height = (SCREEN_H * s) + "px";
@@ -6464,9 +6520,15 @@ runtime.onStopped = () => {
 // ---- audio unlock: browsers require a user gesture before sound ----
 function tryUnlockAudio() {
   audioEngine.unlock();
+  // phones suspend sound for calls and app switches, or when the first touch
+  // was a long hold; any later gesture brings it back
+  const ctx = audioEngine.ctx;
+  if (ctx && ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {});
 }
 window.addEventListener("keydown", tryUnlockAudio, { capture: true });
 window.addEventListener("mousedown", tryUnlockAudio, { capture: true });
+// the touch pad cancels mousedown, and a touch only counts as a gesture when it ends
+window.addEventListener("touchend", tryUnlockAudio, { capture: true, passive: true });
 audioEngine.onUnlock = () => {
   el("audio-hint").classList.remove("visible");
 };
@@ -6489,13 +6551,14 @@ for (const id of ["run-error", "code-error"]) {
 
 function fitScreen() {
   const stage = el("run-stage");
-  screen.fit(stage.clientWidth - 16, stage.clientHeight - 16);
+  const small = Math.min(innerWidth, innerHeight) <= 760;
+  screen.fit(stage.clientWidth - 16, stage.clientHeight - 16, small ? window.devicePixelRatio || 1 : 1);
   // keep the CRT overlay glued to the canvas
   const s = screen.scale;
   const w = SCREEN_W * s, h = SCREEN_H * s;
   const overlay = el("crt-overlay");
-  overlay.style.left = ((stage.clientWidth - w) / 2) + "px";
-  overlay.style.top = ((stage.clientHeight - h) / 2) + "px";
+  overlay.style.left = el("screen").offsetLeft + "px";
+  overlay.style.top = el("screen").offsetTop + "px";
   overlay.style.width = w + "px";
   overlay.style.height = h + "px";
   overlay.style.setProperty("--crt-line", Math.max(2, s) + "px");
@@ -6734,7 +6797,9 @@ const WatchPanel = (() => {
 const TouchPad = (() => {
   const wrap = el("touch-pad");
   const dpad = el("tp-dpad");
-  let enabled = false;
+  // phones and tablets get the pad straight away; hybrids after the first touch
+  let enabled = matchMedia("(pointer: coarse)").matches;
+  if (enabled) el("audio-hint").firstElementChild.textContent = "TAP TO ENABLE SOUND";
   let wasVisible = false;
   function refresh() {
     const visible = enabled && runtime.running && UI.current === "run" && !PauseMenu.open;
