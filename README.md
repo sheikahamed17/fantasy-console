@@ -1,5 +1,9 @@
 # Fantasy Console
 
+**[▶ Play it in your browser](https://sheikahamed17.github.io/fantasy-console/)**, on a computer or a phone. Nothing to install.
+
+![EMBER QUEST running in the console](dev/screenshot.jpg)
+
 **Fantasy Console** is an open-source, browser-based fantasy console in the
 spirit of PICO-8/TIC-80. The console it implements — **FABLE-8** — lives
 entirely in **one dependency-free `index.html`**: a 128×128 / 16-color virtual
@@ -254,7 +258,7 @@ Decisions the spec left open, and what was chosen:
 
 ## Self-tests
 
-`index.html#selftest` runs 69 tests against the real pipeline (no mocks):
+`index.html#selftest` runs 70 tests against the real pipeline (no mocks):
 lexer (8, including `[[ ]]` long strings), parser (10), interpreter (18), headless gfx/API/input (20, including
 NaN/nil robustness, `sspr`/`shake`, keyboard layouts, `cartdata` persistence,
 two-player input, keyboard/gamepad/touch source merging, the standard gamepad
@@ -262,7 +266,7 @@ mapping and devkit-mouse latching), serialization + sharing encoders (5: cart
 round-trips incl. note FX, GIF structure, PNG steganography, standalone
 builder), headless cart-preview rendering + palette quantizer + string/table
 tools + log() + error traces + sprite-bank-2 compatibility (7),
-frame-budget guard (2). All green = `PASS 69/69`.
+frame-budget guard (2). All green = `PASS 70/70`.
 
 ## Stretch features (spec §14 — all implemented)
 
@@ -307,7 +311,7 @@ node dev/build_demo.mjs && node dev/embed_demo.mjs        # rebuild EMBER QUEST
 node dev/build_shooter.mjs && node dev/embed_shooter.mjs  # rebuild STARFALL
 node dev/build_volley.mjs && node dev/embed_cart.mjs volley.b64 VOLLEY_CART_TEXT
 node dev/build_learn.mjs  && node dev/embed_cart.mjs learn.b64 LEARN_CART_TEXT
-node dev/verify.mjs selftest   # run the 69-test in-page suite headlessly
+node dev/verify.mjs selftest   # run the 70-test in-page suite headlessly
 node dev/acceptance.mjs        # full acceptance sweep
 ```
 
